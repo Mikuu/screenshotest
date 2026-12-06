@@ -1,0 +1,15 @@
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+.DS_Store
+*.log
+
+# 不纳入版本库的本地资料
+docs/原始需求.txt
+samples/*.xlsx
+docs/superpowers/
+
+# 工具临时目录
+.playwright-mcp/
+.superpowers/

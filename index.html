@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Test Screenshot Recorder</title>
+  <link rel="stylesheet" href="/src/styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      </div>
+      <div>
+        <h1>Test Screenshot Recorder</h1>
+        <p>测试截图助手</p>
+      </div>
+    </div>
+    <div class="spacer"></div>
+    <div class="actions">
+      <button class="folder" id="folderBtn" data-state="none" type="button" title="设置截图保存根目录">
+        <span class="folder-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        </span>
+        <span class="folder-name" id="folderName">选择根目录</span>
+        <span class="dot" aria-hidden="true"></span>
+      </button>
+      <button class="btn primary" id="importBtn" type="button">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+        导入 xlsx
+      </button>
+      <button class="btn ghost" id="resetBtn" type="button">重置计数</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="banner" id="banner" hidden>
+    <span><b>数据源不可用</b>：上次导入的 xlsx 无法读取，请重新选择文件。计数已保留。</span>
+    <button class="btn" id="bannerImport" type="button">重新导入</button>
+  </div>
+
+  <div class="toolbar">
+    <div class="search">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+      <input id="search" type="search" placeholder="搜索 Test ID、标题或步骤…" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="spacer"></div>
+    <div class="toolbar-right">
+      <button class="link" id="expandAll" type="button">全部展开</button>
+      <button class="link" id="collapseAll" type="button">全部收起</button>
+    </div>
+  </div>
+
+  <div class="meta-row">
+    <span id="stats"></span>
+    <span class="src">数据源：<b id="sourceName">—</b></span>
+  </div>
+
+  <div class="loading" id="loading"><span class="spinner"></span>正在载入…</div>
+  <div id="cases"></div>
+
+  <div class="pager" id="pager" hidden>
+    <div class="pager-info" id="pagerInfo"></div>
+    <div class="pager-actions">
+      <label class="page-size">每页
+        <select id="pageSize">
+          <option value="20">20</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+        </select>
+      </label>
+      <button class="btn" id="prevPage" type="button">上一页</button>
+      <button class="btn" id="nextPage" type="button">下一页</button>
+    </div>
+  </div>
+
+  <div class="empty" id="empty" hidden>
+    <div class="empty-icon">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15h6"/><path d="M9 11h2"/></svg>
+    </div>
+    <h2 id="emptyTitle">还没有测试用例</h2>
+    <p id="emptyMsg">点击右上角「导入 xlsx」载入测试用例。</p>
+  </div>
+</main>
+
+<footer>
+  <span>使用方式：导入 xlsx → 选择截图根目录 → 系统截图后点击 Execute。macOS 快捷键 ⌘⇧4，Windows 为 Win+Shift+S。</span>
+  <span>计数与设置保存在本地，不上传任何数据。</span>
+</footer>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<dialog class="dlg" id="confirmDlg">
+  <form method="dialog">
+    <h3 id="dlgTitle">确认</h3>
+    <p id="dlgMsg"></p>
+    <div class="dlg-actions">
+      <button class="btn ghost" value="cancel" type="submit">取消</button>
+      <button class="btn danger" value="ok" id="dlgOk" type="submit">确定</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dlg preview" id="previewDlg">
+  <div class="preview-head">
+    <div>
+      <h3 id="pvTitle">截图预览</h3>
+      <p id="pvMeta"></p>
+    </div>
+    <button class="pv-close" id="pvClose" type="button" aria-label="关闭预览">×</button>
+  </div>
+  <div class="preview-body">
+    <button class="pv-nav" id="pvPrev" type="button" aria-label="上一张">‹</button>
+    <img id="pvImg" alt="截图预览">
+    <button class="pv-nav" id="pvNext" type="button" aria-label="下一张">›</button>
+  </div>
+</dialog>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

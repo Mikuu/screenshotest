@@ -1,0 +1,1607 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Test Screenshot Recorder · 测试截图助手（原型）</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%234f46e5'/%3E%3Cg fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h3l1.5-2h5L16 7h3a2 2 0 0 1 2 2z'/%3E%3Ccircle cx='12' cy='13' r='3.2'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --bg-grad: radial-gradient(1200px 500px at 15% -10%, #eef0ff 0%, transparent 60%);
+    --panel: #ffffff;
+    --panel-2: #fafbfc;
+    --line: #e6e8ec;
+    --line-strong: #d8dbe2;
+    --text: #141821;
+    --text-2: #4b5563;
+    --muted: #8b93a1;
+    --accent: #4f46e5;
+    --accent-hover: #4338ca;
+    --accent-soft: #eef0ff;
+    --ok: #0f9d6e;
+    --ok-soft: #e8f7f1;
+    --warn: #c2740a;
+    --warn-soft: #fdf3e3;
+    --danger: #d92d20;
+    --mark: #fde68a;
+    --shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 10px 28px -14px rgba(16, 24, 40, .22);
+    --radius: 14px;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e1117;
+      --bg-grad: radial-gradient(1200px 500px at 15% -10%, #1b1d3a 0%, transparent 60%);
+      --panel: #151a22;
+      --panel-2: #11161d;
+      --line: #232a35;
+      --line-strong: #2f3846;
+      --text: #e8ecf3;
+      --text-2: #a9b3c2;
+      --muted: #76808f;
+      --accent: #7c6cff;
+      --accent-hover: #8f82ff;
+      --accent-soft: #241f45;
+      --ok: #34d399;
+      --ok-soft: #0d2a22;
+      --warn: #f5b64a;
+      --warn-soft: #2c2313;
+      --danger: #f87171;
+      --mark: #7a5a00;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .45), 0 18px 44px -22px rgba(0, 0, 0, .8);
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    min-height: 100vh;
+    background: var(--bg-grad), var(--bg);
+    background-attachment: fixed;
+    color: var(--text);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; }
+  mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 1px; }
+
+  body.dragging::after {
+    content: "松开以导入 .xlsx";
+    position: fixed; inset: 12px; z-index: 80;
+    display: grid; place-items: center;
+    border: 2px dashed var(--accent); border-radius: 18px;
+    background: color-mix(in srgb, var(--accent-soft) 72%, transparent);
+    color: var(--accent); font-size: 15px; font-weight: 700;
+    pointer-events: none; backdrop-filter: blur(2px);
+  }
+
+  .topbar {
+    position: sticky; top: 0; z-index: 20;
+    background: color-mix(in srgb, var(--panel) 78%, transparent);
+    backdrop-filter: saturate(1.4) blur(14px);
+    -webkit-backdrop-filter: saturate(1.4) blur(14px);
+    border-bottom: 1px solid var(--line);
+  }
+  .topbar-inner {
+    max-width: 1180px; margin: 0 auto; padding: 12px 24px;
+    display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .brand-mark {
+    width: 38px; height: 38px; border-radius: 12px; flex: none;
+    display: grid; place-items: center; color: #fff;
+    background: linear-gradient(145deg, #6366f1, #4338ca);
+    box-shadow: 0 6px 16px -6px rgba(79, 70, 229, .7);
+  }
+  .brand h1 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: .01em; white-space: nowrap; }
+  .brand p { margin: 1px 0 0; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+  .spacer { flex: 1; }
+  .actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    height: 36px; padding: 0 14px; border-radius: 10px;
+    border: 1px solid var(--line-strong); background: var(--panel); color: var(--text-2);
+    font-size: 12.5px; font-weight: 600; cursor: pointer;
+    transition: background .15s, border-color .15s, color .15s, transform .15s, box-shadow .15s;
+    white-space: nowrap;
+  }
+  .btn:hover { background: var(--panel-2); border-color: var(--muted); }
+  .btn:active { transform: translateY(1px); }
+  .btn.primary {
+    background: var(--accent); border-color: transparent; color: #fff;
+    box-shadow: 0 6px 16px -8px rgba(79, 70, 229, .8);
+  }
+  .btn.primary:hover { background: var(--accent-hover); }
+  .btn.ghost { background: transparent; border-color: transparent; color: var(--text-2); }
+  .btn.ghost:hover { background: var(--panel-2); border-color: var(--line); }
+  .btn.danger { background: var(--danger); border-color: transparent; color: #fff; }
+
+  .folder {
+    display: inline-flex; align-items: center; gap: 9px;
+    height: 38px; padding: 0 13px; border-radius: 11px;
+    border: 1px solid var(--line); background: var(--panel);
+    color: var(--text-2); cursor: pointer; max-width: 320px;
+    transition: border-color .15s, background .15s, box-shadow .15s;
+  }
+  .folder:hover { border-color: var(--line-strong); background: var(--panel-2); }
+  .folder.pulse { animation: pulse 0.6s ease 2; }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0); }
+    50% { box-shadow: 0 0 0 4px rgba(79, 70, 229, .18); border-color: var(--accent); }
+  }
+  .folder-icon { display: grid; place-items: center; color: var(--muted); flex: none; }
+  .folder[data-state="ok"] .folder-icon { color: var(--ok); }
+  .folder[data-state="warn"] .folder-icon { color: var(--warn); }
+  .folder-name {
+    font-size: 12.5px; font-weight: 600; color: var(--text);
+    max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .folder[data-state="none"] .folder-name { color: var(--muted); font-weight: 500; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--line-strong); flex: none; }
+  .folder[data-state="ok"] .dot { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+  .folder[data-state="warn"] .dot { background: var(--warn); box-shadow: 0 0 0 3px var(--warn-soft); }
+
+  main { max-width: 1180px; margin: 0 auto; padding: 22px 24px 40px; }
+
+  .notice {
+    display: flex; align-items: flex-start; gap: 9px;
+    margin-bottom: 18px; padding: 10px 14px; border-radius: 11px;
+    background: var(--accent-soft); color: var(--text-2);
+    border: 1px solid color-mix(in srgb, var(--accent) 16%, transparent);
+    font-size: 12.5px; line-height: 1.55;
+  }
+  .notice b { color: var(--accent); font-weight: 700; }
+  .notice svg { flex: none; margin-top: 2px; color: var(--accent); }
+
+  .toolbar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
+  .search { position: relative; flex: 1 1 320px; max-width: 440px; }
+  .search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+  .search input {
+    width: 100%; height: 38px; padding: 0 12px 0 36px;
+    border: 1px solid var(--line); border-radius: 10px;
+    background: var(--panel); color: var(--text); font: inherit; font-size: 13px;
+    outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  .search input::placeholder { color: var(--muted); }
+  .search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
+  .toolbar-right { display: flex; align-items: center; gap: 4px; }
+  .link {
+    border: 0; background: none; color: var(--muted); cursor: pointer;
+    font-size: 12px; font-weight: 600; padding: 6px 8px; border-radius: 7px;
+  }
+  .link:hover { color: var(--text); background: var(--panel-2); }
+
+  .meta-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    flex-wrap: wrap; margin: 4px 2px 16px; font-size: 12px; color: var(--muted);
+  }
+  .meta-row b { color: var(--text); font-variant-numeric: tabular-nums; }
+  .src b { color: var(--text-2); font-weight: 600; }
+
+  .case {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden;
+  }
+  .case + .case { margin-top: 14px; }
+  .case-head {
+    width: 100%; display: grid; grid-template-columns: 18px 92px minmax(0, 1fr) auto;
+    align-items: center; gap: 14px; padding: 14px 18px;
+    background: none; border: 0; text-align: left; color: inherit; cursor: pointer;
+    transition: background .15s;
+  }
+  .case-head:hover { background: var(--panel-2); }
+  .chevron { display: grid; place-items: center; color: var(--muted); }
+  .chevron svg { transition: transform .22s ease; }
+  .case.open .chevron svg { transform: rotate(90deg); }
+  .tc-id {
+    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 14.5px; font-weight: 700; letter-spacing: .01em;
+  }
+  .tc-main { min-width: 0; }
+  .tc-title {
+    display: block; font-size: 13.5px; font-weight: 560; line-height: 1.45;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .tc-meta { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+  .badge {
+    display: inline-flex; align-items: center; height: 19px; padding: 0 7px;
+    border-radius: 5px; background: var(--panel-2); border: 1px solid var(--line);
+    color: var(--muted); font-size: 10.5px; font-weight: 600; letter-spacing: .02em;
+    text-transform: uppercase;
+  }
+  .tc-steps { font-size: 11.5px; color: var(--muted); }
+  .case-total {
+    display: flex; align-items: baseline; justify-content: center; gap: 3px;
+    min-width: 80px; padding: 6px 12px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--accent);
+    font-variant-numeric: tabular-nums; font-weight: 700;
+  }
+  .case-total b { font-size: 15px; }
+  .case-total span { font-size: 10.5px; font-weight: 600; opacity: .75; }
+
+  .steps { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .24s ease; }
+  .case.open .steps { grid-template-rows: 1fr; }
+  .steps-in { overflow: hidden; }
+  .case.open .steps-in { border-top: 1px solid var(--line); }
+
+  .steps-head, .step {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 124px 88px 56px;
+    gap: 12px; align-items: center; padding: 8px 18px;
+  }
+  .steps-head {
+    background: var(--panel-2); color: var(--muted);
+    font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
+    border-bottom: 1px solid var(--line);
+  }
+  .step { border-top: 1px solid var(--line); transition: background .12s; }
+  .step:first-of-type { border-top: 0; }
+  .step:hover { background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
+  .steps-head > :nth-child(3), .steps-head > :nth-child(4) { text-align: center; }
+
+  .step-no {
+    display: inline-grid; place-items: center; width: 24px; height: 24px;
+    border-radius: 7px; border: 1px solid var(--line); background: var(--panel-2);
+    color: var(--text-2); font-size: 11.5px; font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .step-action {
+    min-width: 0; font-size: 13px; line-height: 1.5; color: var(--text);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  .btn-exec {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 32px; padding: 0 12px; border: 0; border-radius: 9px;
+    background: var(--accent); color: #fff; cursor: pointer;
+    font-size: 12px; font-weight: 650; letter-spacing: .01em;
+    transition: background .15s, transform .15s, box-shadow .15s;
+    box-shadow: 0 4px 12px -6px rgba(79, 70, 229, .9);
+  }
+  .btn-exec:hover { background: var(--accent-hover); transform: translateY(-1px); }
+  .btn-exec:active { transform: translateY(0); }
+  .btn-exec:disabled { opacity: .55; cursor: progress; transform: none; }
+  .btn-exec.saved { background: var(--ok); box-shadow: 0 4px 12px -6px var(--ok); }
+
+  .step-count {
+    text-align: center; font-size: 11.5px; color: var(--muted);
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .step-count b { font-size: 14.5px; color: var(--text); margin-right: 2px; }
+  .step-count.zero b { color: var(--muted); font-weight: 500; }
+  .step-count.bump { animation: bump .45s ease; }
+  @keyframes bump {
+    0% { transform: scale(1); }
+    35% { transform: scale(1.18); color: var(--ok); }
+    100% { transform: scale(1); }
+  }
+
+  .thumb {
+    width: 44px; height: 32px; border-radius: 7px; overflow: hidden;
+    border: 1px solid var(--line); background: var(--panel-2);
+    display: grid; place-items: center; color: var(--muted);
+  }
+  button.thumb { padding: 0; cursor: zoom-in; }
+  button.thumb:hover { border-color: var(--accent); }
+  button.thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumb-empty { font-size: 12px; opacity: .6; }
+  .thumb.new { animation: thumbIn .35s ease; }
+  @keyframes thumbIn {
+    from { opacity: 0; transform: scale(.85); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  .case-empty { padding: 18px; font-size: 12.5px; color: var(--muted); }
+
+  .pager {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    flex-wrap: wrap; margin-top: 18px; padding: 10px 14px;
+    border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
+    font-size: 12px; color: var(--muted);
+  }
+  .pager[hidden] { display: none; }
+  .pager b { color: var(--text); font-variant-numeric: tabular-nums; }
+  .pager-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .pager .btn { height: 32px; padding: 0 11px; border-radius: 8px; background: transparent; }
+  .pager .btn:hover { background: var(--panel-2); }
+  .pager .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .page-size { display: flex; align-items: center; gap: 6px; margin-right: 6px; }
+  .page-size select {
+    height: 32px; padding: 0 8px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--panel); color: var(--text);
+    font: inherit; font-size: 12px; cursor: pointer;
+  }
+
+  .empty {
+    margin-top: 40px; text-align: center; color: var(--muted);
+    padding: 48px 20px; border: 1px dashed var(--line-strong); border-radius: var(--radius);
+  }
+  .empty h2 { margin: 0 0 6px; font-size: 15px; color: var(--text-2); }
+  .empty p { margin: 0; font-size: 12.5px; }
+  .empty-icon { display: grid; place-items: center; margin-bottom: 14px; color: var(--muted); opacity: .55; }
+
+  footer {
+    max-width: 1180px; margin: 0 auto; padding: 0 24px 26px;
+    display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+    font-size: 11.5px; color: var(--muted); line-height: 1.6;
+  }
+  footer .link { padding: 0; font-size: 11.5px; text-decoration: underline; text-underline-offset: 2px; }
+  .foot-links { display: inline-flex; align-items: center; gap: 8px; }
+  .foot-sep { opacity: .5; }
+
+  .toasts {
+    position: fixed; right: 22px; bottom: 22px; z-index: 60;
+    display: flex; flex-direction: column; gap: 9px; align-items: flex-end;
+    pointer-events: none;
+  }
+  .toast {
+    display: flex; align-items: flex-start; gap: 9px;
+    max-width: 400px; padding: 11px 14px; border-radius: 11px;
+    background: var(--panel); border: 1px solid var(--line);
+    box-shadow: 0 12px 32px -12px rgba(16, 24, 40, .35);
+    font-size: 12.5px; line-height: 1.5; color: var(--text);
+    opacity: 0; transform: translateY(8px) scale(.98);
+    transition: opacity .2s ease, transform .2s ease;
+  }
+  .toast.show { opacity: 1; transform: none; }
+  .toast-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 5px; flex: none; background: var(--muted); }
+  .toast.ok { border-color: color-mix(in srgb, var(--ok) 30%, var(--line)); }
+  .toast.ok .toast-dot { background: var(--ok); }
+  .toast.warn { border-color: color-mix(in srgb, var(--warn) 34%, var(--line)); }
+  .toast.warn .toast-dot { background: var(--warn); }
+  .toast.error { border-color: color-mix(in srgb, var(--danger) 34%, var(--line)); }
+  .toast.error .toast-dot { background: var(--danger); }
+
+  .dlg {
+    border: 0; padding: 0; border-radius: 16px; max-width: 420px; width: calc(100vw - 48px);
+    background: var(--panel); color: var(--text);
+    box-shadow: 0 24px 60px -20px rgba(0, 0, 0, .4);
+  }
+  .dlg::backdrop { background: rgba(9, 12, 20, .45); backdrop-filter: blur(3px); }
+  .dlg form { padding: 22px; margin: 0; }
+  .dlg h3 { margin: 0 0 8px; font-size: 15.5px; }
+  .dlg p { margin: 0 0 20px; font-size: 12.5px; line-height: 1.65; color: var(--text-2); }
+  .dlg-actions { display: flex; justify-content: flex-end; gap: 9px; }
+
+  .dlg.preview { max-width: min(960px, 94vw); width: min(960px, 94vw); }
+  .preview-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 18px 0; }
+  .preview-head h3 { margin: 0; font-size: 14.5px; }
+  .preview-head p { margin: 3px 0 0; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .pv-close {
+    width: 30px; height: 30px; border: 0; border-radius: 8px; cursor: pointer;
+    background: var(--panel-2); color: var(--text-2); font-size: 19px; line-height: 1; flex: none;
+  }
+  .pv-close:hover { background: var(--line); }
+  .preview-body {
+    display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px;
+    align-items: center; gap: 8px; padding: 14px 18px 20px;
+  }
+  .preview-body img {
+    width: 100%; max-height: 70vh; object-fit: contain; display: block;
+    border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2);
+  }
+  .pv-nav {
+    width: 36px; height: 64px; border-radius: 9px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--panel-2); color: var(--text-2);
+    font-size: 22px; line-height: 1;
+  }
+  .pv-nav:hover:not(:disabled) { background: var(--line); }
+  .pv-nav:disabled { opacity: .3; cursor: default; }
+
+  @media (max-width: 860px) {
+    .topbar-inner { padding: 10px 16px; gap: 12px; }
+    main { padding: 16px 16px 32px; }
+    .case-head { grid-template-columns: 16px 76px minmax(0, 1fr) auto; gap: 10px; padding: 12px 14px; }
+    .case-total { min-width: 64px; padding: 5px 10px; }
+    .steps-head, .step { grid-template-columns: 34px minmax(0, 1fr) 100px 52px 44px; gap: 8px; padding: 8px 14px; }
+    .step-action { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .folder-name { max-width: 120px; }
+    footer { padding: 0 16px 22px; }
+  }
+  @media (max-width: 620px) {
+    .steps-head { display: none; }
+    .step { grid-template-columns: 30px minmax(0, 1fr) 96px 44px; }
+    .step-count { display: none; }
+    .brand p { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      </div>
+      <div>
+        <h1>Test Screenshot Recorder</h1>
+        <p>测试截图助手 · 交互原型 v0.1</p>
+      </div>
+    </div>
+    <div class="spacer"></div>
+    <div class="actions">
+      <button class="folder" id="folderBtn" data-state="none" type="button" title="设置截图保存根目录">
+        <span class="folder-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        </span>
+        <span class="folder-name" id="folderName">选择根目录</span>
+        <span class="dot" aria-hidden="true"></span>
+      </button>
+      <button class="btn primary" id="importBtn" type="button">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+        导入 xlsx
+      </button>
+      <input type="file" id="fileInput" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+      <button class="btn ghost" id="resetBtn" type="button">重置计数</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="notice">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+    <div><b>原型说明</b>：这是可在浏览器中直接操作的交互原型，用于确认布局与流程；选择目录后，<b>Execute 会读取剪贴板并真实写入文件</b>。最终 App 将用 Tauri 打包为 Windows / macOS 桌面应用。</div>
+  </div>
+
+  <div class="toolbar">
+    <div class="search">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+      <input id="search" type="search" placeholder="搜索 Test ID、标题或步骤…" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="spacer"></div>
+    <div class="toolbar-right">
+      <button class="link" id="expandAll" type="button">全部展开</button>
+      <button class="link" id="collapseAll" type="button">全部收起</button>
+    </div>
+  </div>
+
+  <div class="meta-row">
+    <span id="stats"></span>
+    <span class="src">数据源：<b id="sourceName">—</b></span>
+  </div>
+
+  <div id="cases"></div>
+
+  <div class="pager" id="pager" hidden>
+    <div class="pager-info" id="pagerInfo"></div>
+    <div class="pager-actions">
+      <label class="page-size">每页
+        <select id="pageSize">
+          <option value="20">20</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+        </select>
+      </label>
+      <button class="btn" id="prevPage" type="button">上一页</button>
+      <button class="btn" id="nextPage" type="button">下一页</button>
+    </div>
+  </div>
+
+  <div class="empty" id="empty" hidden>
+    <div class="empty-icon">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15h6"/><path d="M9 11h2"/></svg>
+    </div>
+    <h2 id="emptyTitle">没有匹配的用例</h2>
+    <p id="emptyMsg">试试其他关键词，或导入新的 xlsx 文件。</p>
+  </div>
+</main>
+
+<footer>
+  <span>提示：首次使用会请求「剪贴板」和「文件夹读写」权限。建议使用 Chrome / Edge 打开本原型；macOS 截图快捷键 ⌘⇧4，Windows 为 Win+Shift+S。</span>
+  <span class="foot-links">
+    <button class="link" id="demoFill" type="button">填充演示计数</button>
+    <span class="foot-sep">·</span>
+    <button class="link" id="demoCases" type="button">生成 100 条演示用例</button>
+  </span>
+</footer>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<dialog class="dlg" id="confirmDlg">
+  <form method="dialog">
+    <h3 id="dlgTitle">确认</h3>
+    <p id="dlgMsg"></p>
+    <div class="dlg-actions">
+      <button class="btn ghost" value="cancel" type="submit">取消</button>
+      <button class="btn danger" value="ok" id="dlgOk" type="submit">确定</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dlg preview" id="previewDlg">
+  <div class="preview-head">
+    <div>
+      <h3 id="pvTitle">截图预览</h3>
+      <p id="pvMeta"></p>
+    </div>
+    <button class="pv-close" id="pvClose" type="button" aria-label="关闭预览">×</button>
+  </div>
+  <div class="preview-body">
+    <button class="pv-nav" id="pvPrev" type="button" aria-label="上一张">‹</button>
+    <img id="pvImg" alt="截图预览">
+    <button class="pv-nav" id="pvNext" type="button" aria-label="下一张">›</button>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+
+const ICON = {
+  chev: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>',
+  camera: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>'
+};
+
+const LS_KEY = "tsr-prototype-v1";
+const IDB_NAME = "tsr-prototype";
+const IDB_STORE = "handles";
+const IDB_KEY = "rootDir";
+
+const SAMPLE_CASES = [
+  {
+    id: "336906",
+    workItem: "Test Case",
+    title: "Feature 332610 Admin Center Grid Pagination Upgrade & KM Data Version for User Group Dimesions - Verify KM 2.0 is default and version option tooltips on Add and Edit User Group Dimesions",
+    steps: [
+      { no: "1", action: "Log in to Admin Center" },
+      { no: "2", action: "[UAM | User Groups | Edit User Group] Open the Dimensions tab" },
+      { no: "3", action: "Hover KM 2.0, KM 1.0, and All versions in turn." }
+    ]
+  },
+  {
+    id: "336907",
+    workItem: "Test Case",
+    title: "Feature 332610 Admin Center Grid Pagination Upgrade & KM Data Version for User Group Dimesions - Verify KM 2.0 is default and version another description A",
+    steps: [
+      { no: "1", action: "Log in to Admin Center" },
+      { no: "2", action: "[UAM | User Groups | Edit User Group] Open the Dimensions tab" },
+      { no: "3", action: "Hover KM 2.0, KM 1.0, and All versions in turn." },
+      { no: "4", action: "Another action" }
+    ]
+  },
+  {
+    id: "336908",
+    workItem: "Test Case",
+    title: "Feature 332610 Admin Center Grid Pagination Upgrade & KM Data Version for User Group Dimesions - Another description B",
+    steps: [
+      { no: "1", action: "Log in to Admin Center" },
+      { no: "2", action: "[UAM | User Groups | Edit User Group] Open the Dimensions tab" },
+      { no: "3", action: "Hover KM 2.0, KM 1.0, and All versions in turn." }
+    ]
+  }
+];
+
+const casesEl = document.getElementById("cases");
+const emptyEl = document.getElementById("empty");
+const emptyTitleEl = document.getElementById("emptyTitle");
+const emptyMsgEl = document.getElementById("emptyMsg");
+const statsEl = document.getElementById("stats");
+const sourceEl = document.getElementById("sourceName");
+const searchEl = document.getElementById("search");
+const folderBtn = document.getElementById("folderBtn");
+const folderNameEl = document.getElementById("folderName");
+const importBtn = document.getElementById("importBtn");
+const fileInput = document.getElementById("fileInput");
+const resetBtn = document.getElementById("resetBtn");
+const expandAllBtn = document.getElementById("expandAll");
+const collapseAllBtn = document.getElementById("collapseAll");
+const toastsEl = document.getElementById("toasts");
+const dlg = document.getElementById("confirmDlg");
+const dlgTitle = document.getElementById("dlgTitle");
+const dlgMsg = document.getElementById("dlgMsg");
+const dlgOk = document.getElementById("dlgOk");
+const demoFillBtn = document.getElementById("demoFill");
+const demoCasesBtn = document.getElementById("demoCases");
+const pagerEl = document.getElementById("pager");
+const pagerInfoEl = document.getElementById("pagerInfo");
+const pageSizeEl = document.getElementById("pageSize");
+const prevPageBtn = document.getElementById("prevPage");
+const nextPageBtn = document.getElementById("nextPage");
+const pvDlg = document.getElementById("previewDlg");
+const pvTitle = document.getElementById("pvTitle");
+const pvMeta = document.getElementById("pvMeta");
+const pvImg = document.getElementById("pvImg");
+const pvPrev = document.getElementById("pvPrev");
+const pvNext = document.getElementById("pvNext");
+const pvClose = document.getElementById("pvClose");
+
+let state = loadState();
+let dirHandle = null;
+let pendingHandle = null;
+let pvShots = [];
+let pvIndex = 0;
+let pvOwned = [];
+
+function esc(value) {
+  return String(value == null ? "" : value).replace(/[&<>"']/g, m => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[m]));
+}
+
+function norm(value) {
+  return String(value == null ? "" : value).replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+function hl(text, query) {
+  const raw = String(text == null ? "" : text);
+  if (!query) return esc(raw);
+  const at = raw.toLowerCase().indexOf(query);
+  if (at < 0) return esc(raw);
+  return esc(raw.slice(0, at)) + "<mark>" + esc(raw.slice(at, at + query.length)) + "</mark>" + esc(raw.slice(at + query.length));
+}
+
+function toast(message, kind) {
+  const el = document.createElement("div");
+  el.className = "toast " + (kind || "info");
+  el.innerHTML = '<span class="toast-dot"></span><span class="toast-msg">' + esc(message) + "</span>";
+  toastsEl.appendChild(el);
+  requestAnimationFrame(() => el.classList.add("show"));
+  setTimeout(() => {
+    el.classList.remove("show");
+    setTimeout(() => el.remove(), 240);
+  }, kind === "error" ? 5200 : 3400);
+}
+
+function caseTotal(c) {
+  return c.steps.reduce((sum, s) => sum + (s.count || 0), 0);
+}
+
+function totalShots() {
+  return state.cases.reduce((sum, c) => sum + caseTotal(c), 0);
+}
+
+function cleanCounts() {
+  for (const c of state.cases) {
+    for (const s of c.steps) {
+      s.count = 0;
+      if (s.lastThumb) URL.revokeObjectURL(s.lastThumb);
+      s.lastThumb = null;
+    }
+  }
+}
+
+function sampleState() {
+  const cases = SAMPLE_CASES.map(c => ({
+    id: c.id,
+    workItem: c.workItem,
+    title: c.title,
+    steps: c.steps.map(s => ({ no: s.no, action: s.action, count: 0, lastThumb: null }))
+  }));
+  return {
+    sourceName: "Testing.xlsx（示例）",
+    open: cases.length ? { [cases[0].id]: true } : {},
+    page: 1,
+    pageSize: 20,
+    cases
+  };
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return sampleState();
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.cases) || !parsed.cases.length) return sampleState();
+    return {
+      sourceName: parsed.sourceName || "Testing.xlsx（示例）",
+      open: parsed.open || {},
+      page: 1,
+      pageSize: [20, 50, 100].includes(Number(parsed.pageSize)) ? Number(parsed.pageSize) : 20,
+      cases: parsed.cases.map(c => ({
+        id: String(c.id),
+        workItem: c.workItem || "",
+        title: c.title || "",
+        steps: (c.steps || []).map(s => ({
+          no: String(s.no == null ? "" : s.no),
+          action: s.action || "",
+          count: Number(s.count) || 0,
+          lastThumb: null
+        }))
+      }))
+    };
+  } catch {
+    return sampleState();
+  }
+}
+
+function persist() {
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify({
+      sourceName: state.sourceName,
+      open: state.open,
+      pageSize: state.pageSize || 20,
+      cases: state.cases.map(c => ({
+        id: c.id,
+        workItem: c.workItem,
+        title: c.title,
+        steps: c.steps.map(s => ({ no: s.no, action: s.action, count: s.count || 0 }))
+      }))
+    }));
+  } catch {
+    /* 存储不可用时静默降级 */
+  }
+}
+
+function idb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains(IDB_STORE)) req.result.createObjectStore(IDB_STORE);
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbSet(key, value) {
+  try {
+    const db = await idb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, "readwrite");
+      tx.objectStore(IDB_STORE).put(value, key);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  } catch { /* 仅影响重启后自动恢复 */ }
+}
+
+async function idbGet(key) {
+  try {
+    const db = await idb();
+    const value = await new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, "readonly");
+      const req = tx.objectStore(IDB_STORE).get(key);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+function render() {
+  const q = norm(searchEl.value);
+  updateStats();
+  sourceEl.textContent = state.sourceName;
+
+  const entries = [];
+  for (const c of state.cases) {
+    const caseHit = !q || [c.id, c.title, c.workItem].some(v => norm(v).includes(q));
+    const stepHits = c.steps.filter(s => !q || norm(s.no).includes(q) || norm(s.action).includes(q));
+    if (q && !caseHit && stepHits.length === 0) continue;
+    entries.push({ c, caseHit, stepsToShow: (q && !caseHit) ? stepHits : c.steps });
+  }
+
+  const pageSize = state.pageSize || 20;
+  const totalPages = Math.max(1, Math.ceil(entries.length / pageSize));
+  state.page = Math.min(Math.max(1, state.page || 1), totalPages);
+  const start = (state.page - 1) * pageSize;
+  const pageEntries = entries.slice(start, start + pageSize);
+
+  casesEl.innerHTML = "";
+
+  for (const entry of pageEntries) {
+    const c = entry.c;
+    const stepsToShow = entry.stepsToShow;
+    const isOpen = q ? true : state.open[c.id] === true;
+
+    const card = document.createElement("article");
+    card.className = "case" + (isOpen ? " open" : "");
+    card.dataset.cid = c.id;
+
+    card.innerHTML =
+      '<button class="case-head" type="button" aria-expanded="' + isOpen + '">' +
+        '<span class="chevron" aria-hidden="true">' + ICON.chev + "</span>" +
+        '<span class="tc-id">' + hl(c.id, q) + "</span>" +
+        '<span class="tc-main">' +
+          '<span class="tc-title" title="' + esc(c.title) + '">' + hl(c.title || "(无标题)", q) + "</span>" +
+          '<span class="tc-meta">' +
+            (c.workItem ? '<span class="badge">' + esc(c.workItem) + "</span>" : "") +
+            '<span class="tc-steps">' + c.steps.length + " 个步骤</span>" +
+          "</span>" +
+        "</span>" +
+        '<span class="case-total"><b>' + caseTotal(c) + "</b><span>张</span></span>" +
+      "</button>" +
+      '<div class="steps"><div class="steps-in">' +
+        '<div class="steps-head"><span>#</span><span>测试步骤 / 操作</span><span>截图</span><span>数量</span><span>预览</span></div>' +
+        (stepsToShow.length
+          ? stepsToShow.map(s => stepHTML(c, s, q)).join("")
+          : '<div class="case-empty">该用例没有步骤</div>') +
+      "</div></div>";
+
+    casesEl.appendChild(card);
+  }
+
+  emptyEl.hidden = entries.length > 0;
+  if (!entries.length) {
+    if (q) {
+      emptyTitleEl.textContent = "没有匹配的用例";
+      emptyMsgEl.textContent = "试试其他关键词，或清空搜索框。";
+    } else {
+      emptyTitleEl.textContent = "还没有测试用例";
+      emptyMsgEl.textContent = "点击右上角「导入 xlsx」载入测试用例。";
+    }
+  }
+
+  pagerEl.hidden = entries.length === 0;
+  pagerInfoEl.innerHTML = entries.length
+    ? "第 <b>" + state.page + "</b> / <b>" + totalPages + "</b> 页 · 共 <b>" + entries.length + "</b> 个用例" + (q ? "（筛选结果）" : "")
+    : "";
+  pageSizeEl.value = String(pageSize);
+  prevPageBtn.disabled = state.page <= 1;
+  nextPageBtn.disabled = state.page >= totalPages;
+}
+
+function stepHTML(c, s, q) {
+  const idx = c.steps.indexOf(s);
+  const count = s.count || 0;
+  const thumb = s.lastThumb
+    ? '<button class="thumb" type="button" data-cid="' + esc(c.id) + '" data-idx="' + idx + '" aria-label="预览该步骤截图"><img src="' + s.lastThumb + '" alt="最近一张截图"></button>'
+    : '<span class="thumb"><span class="thumb-empty">—</span></span>';
+  return '<div class="step" data-idx="' + idx + '">' +
+    '<span class="step-no">' + esc(s.no || idx + 1) + "</span>" +
+    '<span class="step-action" title="' + esc(s.action) + '">' + hl(s.action || "(无操作描述)", q) + "</span>" +
+    '<button class="btn-exec" type="button" data-cid="' + esc(c.id) + '" data-idx="' + idx + '" title="读取剪贴板图片并保存">' +
+      ICON.camera + "<span>Execute</span>" +
+    "</button>" +
+    '<span class="step-count' + (count ? "" : " zero") + '"><b>' + count + "</b> 张</span>" +
+    thumb +
+  "</div>";
+}
+
+function updateStats() {
+  let steps = 0;
+  let shots = 0;
+  for (const c of state.cases) {
+    steps += c.steps.length;
+    shots += caseTotal(c);
+  }
+  statsEl.innerHTML = "<b>" + state.cases.length + "</b> 个用例 · <b>" + steps + "</b> 个步骤 · 已保存 <b>" + shots + "</b> 张";
+}
+
+casesEl.addEventListener("click", event => {
+  const head = event.target.closest(".case-head");
+  if (head) {
+    const cid = head.closest(".case").dataset.cid;
+    const open = state.open[cid] === true;
+    state.open[cid] = !open;
+    persist();
+    render();
+    return;
+  }
+  const thumb = event.target.closest(".thumb[data-cid]");
+  if (thumb) {
+    openPreview(thumb.dataset.cid, Number(thumb.dataset.idx));
+    return;
+  }
+  const btn = event.target.closest(".btn-exec");
+  if (btn) handleExecute(btn.dataset.cid, Number(btn.dataset.idx), btn);
+});
+
+let searchTimer = 0;
+searchEl.addEventListener("input", () => {
+  state.page = 1;
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(render, 80);
+});
+
+pageSizeEl.addEventListener("change", () => {
+  state.pageSize = Number(pageSizeEl.value) || 20;
+  state.page = 1;
+  persist();
+  render();
+});
+
+prevPageBtn.addEventListener("click", () => gotoPage(state.page - 1));
+nextPageBtn.addEventListener("click", () => gotoPage(state.page + 1));
+
+function gotoPage(page) {
+  state.page = Math.max(1, page);
+  render();
+  const top = casesEl.getBoundingClientRect().top + window.scrollY - 88;
+  window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+}
+
+expandAllBtn.addEventListener("click", () => {
+  for (const c of state.cases) state.open[c.id] = true;
+  persist();
+  render();
+});
+
+collapseAllBtn.addEventListener("click", () => {
+  for (const c of state.cases) state.open[c.id] = false;
+  persist();
+  render();
+});
+
+resetBtn.addEventListener("click", async () => {
+  if (totalShots() === 0) {
+    toast("当前没有截图计数");
+    return;
+  }
+  const ok = await confirmDialog({
+    title: "重置所有计数？",
+    message: "所有步骤的计数将归零，缩略图清空。已保存的截图文件不会被删除。",
+    okText: "重置计数"
+  });
+  if (!ok) return;
+  cleanCounts();
+  persist();
+  render();
+  toast("计数已重置", "ok");
+});
+
+function setFolderUI(name, status) {
+  folderBtn.dataset.state = status || "none";
+  folderNameEl.textContent = name || "选择根目录";
+  folderBtn.title = status === "warn"
+    ? "目录权限已失效，点击重新授权"
+    : (name ? "根目录：" + name + "（点击更换）" : "设置截图保存根目录");
+}
+
+async function permissionOf(handle) {
+  try {
+    return await handle.queryPermission({ mode: "readwrite" });
+  } catch {
+    return "denied";
+  }
+}
+
+async function askPermission(handle) {
+  try {
+    return (await handle.requestPermission({ mode: "readwrite" })) === "granted";
+  } catch {
+    return false;
+  }
+}
+
+async function restoreDir() {
+  const handle = await idbGet(IDB_KEY);
+  if (!handle) return;
+  const perm = await permissionOf(handle);
+  if (perm === "granted") {
+    dirHandle = handle;
+    setFolderUI(handle.name, "ok");
+  } else {
+    pendingHandle = handle;
+    setFolderUI(handle.name, "warn");
+  }
+}
+
+async function pickDir() {
+  if (!window.showDirectoryPicker) {
+    toast("当前浏览器不支持选择文件夹，请使用 Chrome / Edge 打开原型", "error");
+    return;
+  }
+  try {
+    const handle = await window.showDirectoryPicker({ id: "tsr-root", mode: "readwrite" });
+    let same = false;
+    if (dirHandle) {
+      try { same = await dirHandle.isSameEntry(handle); } catch { /* ignore */ }
+    }
+    if (dirHandle && !same && totalShots() > 0) {
+      const ok = await confirmDialog({
+        title: "更换根目录？",
+        message: "更换后，当前计数将清零（已保存的截图文件不会被删除）。新目录下遇到同名文件时会自动顺延序号。",
+        okText: "更换并清零"
+      });
+      if (!ok) return;
+      cleanCounts();
+      persist();
+      render();
+    }
+    dirHandle = handle;
+    pendingHandle = null;
+    await idbSet(IDB_KEY, handle);
+    setFolderUI(handle.name, "ok");
+    toast("根目录已设置：" + handle.name, "ok");
+  } catch (error) {
+    if (error && error.name === "AbortError") return;
+    toast("无法访问该目录：" + (error && error.message ? error.message : error), "error");
+  }
+}
+
+folderBtn.addEventListener("click", async () => {
+  if (pendingHandle) {
+    const granted = await askPermission(pendingHandle);
+    if (granted) {
+      dirHandle = pendingHandle;
+      pendingHandle = null;
+      await idbSet(IDB_KEY, dirHandle);
+      setFolderUI(dirHandle.name, "ok");
+      toast("目录已重新授权", "ok");
+      return;
+    }
+    toast("未获得目录写入权限", "warn");
+  }
+  pickDir();
+});
+
+async function grabClipboardImage() {
+  if (!navigator.clipboard || !navigator.clipboard.read) {
+    throw new Error("当前浏览器不支持读取剪贴板，请使用 Chrome / Edge");
+  }
+  const items = await navigator.clipboard.read();
+  for (const item of items) {
+    const type = item.types.find(t => t.startsWith("image/"));
+    if (type) return await item.getType(type);
+  }
+  return null;
+}
+
+async function toPng(blob) {
+  if (!blob) throw new Error("剪贴板图片为空");
+  if (blob.type === "image/png") return blob;
+  const bitmap = await createImageBitmap(blob);
+  const canvas = document.createElement("canvas");
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  canvas.getContext("2d").drawImage(bitmap, 0, 0);
+  if (bitmap.close) bitmap.close();
+  const png = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+  if (!png) throw new Error("图片转换 PNG 失败");
+  return png;
+}
+
+function safeNamePart(value) {
+  return String(value == null ? "" : value).replace(/[\\/:*?"<>|]/g, "_").trim() || "unknown";
+}
+
+async function nextFreeName(directory, testId, stepNo, startCount) {
+  const prefix = "TC_" + testId + "_" + stepNo + "_";
+  const start = Math.max(1, (Number(startCount) || 0) + 1);
+  for (let i = start; i < start + 500; i++) {
+    const name = prefix + i + ".png";
+    try {
+      await directory.getFileHandle(name);
+    } catch (error) {
+      if (error && error.name === "NotFoundError") return { name, index: i };
+      throw error;
+    }
+  }
+  throw new Error("同一步骤的文件过多，请检查目录内容");
+}
+
+async function handleExecute(cid, stepIndex, btn) {
+  const testCase = state.cases.find(c => c.id === cid);
+  if (!testCase) return;
+  const step = testCase.steps[stepIndex];
+  if (!step) return;
+
+  if (!dirHandle) {
+    toast("请先选择截图保存的根目录", "warn");
+    folderBtn.classList.remove("pulse");
+    void folderBtn.offsetWidth;
+    folderBtn.classList.add("pulse");
+    return;
+  }
+  if (step.busy) return;
+  step.busy = true;
+  btn.disabled = true;
+
+  try {
+    let image;
+    try {
+      image = await grabClipboardImage();
+    } catch (error) {
+      if (error && error.name === "NotAllowedError") {
+        throw new Error("没有剪贴板读取权限，请在浏览器提示中允许后重试");
+      }
+      throw new Error("读取剪贴板失败：" + (error && error.message ? error.message : error));
+    }
+    if (!image) {
+      throw new Error("剪贴板里没有图片。请先截图（macOS ⌘⇧4，Windows Win+Shift+S）");
+    }
+
+    const png = await toPng(image);
+    const safeId = safeNamePart(testCase.id);
+    const safeStep = safeNamePart(step.no || stepIndex + 1);
+
+    const caseDir = await dirHandle.getDirectoryHandle(safeId, { create: true });
+    const found = await nextFreeName(caseDir, safeId, safeStep, step.count || 0);
+    const fileHandle = await caseDir.getFileHandle(found.name, { create: true });
+    const writable = await fileHandle.createWritable();
+    await writable.write(png);
+    await writable.close();
+
+    if (step.lastThumb) URL.revokeObjectURL(step.lastThumb);
+    step.lastThumb = URL.createObjectURL(png);
+    step.count = found.index;
+
+    const row = btn.closest(".step");
+    if (row) {
+      const countEl = row.querySelector(".step-count");
+      if (countEl) {
+        countEl.classList.remove("zero");
+        countEl.innerHTML = "<b>" + found.index + "</b> 张";
+        countEl.classList.remove("bump");
+        void countEl.offsetWidth;
+        countEl.classList.add("bump");
+      }
+      const thumbEl = row.querySelector(".thumb");
+      if (thumbEl) {
+        const nextThumb = document.createElement("button");
+        nextThumb.type = "button";
+        nextThumb.className = "thumb new";
+        nextThumb.dataset.cid = cid;
+        nextThumb.dataset.idx = String(stepIndex);
+        nextThumb.setAttribute("aria-label", "预览该步骤截图");
+        nextThumb.innerHTML = '<img src="' + step.lastThumb + '" alt="最近一张截图">';
+        thumbEl.replaceWith(nextThumb);
+      }
+    }
+    const card = btn.closest(".case");
+    if (card) {
+      const totalEl = card.querySelector(".case-total b");
+      if (totalEl) totalEl.textContent = caseTotal(testCase);
+    }
+
+    updateStats();
+    persist();
+
+    btn.classList.add("saved");
+    setTimeout(() => btn.classList.remove("saved"), 650);
+    toast("已保存 " + safeId + "/" + found.name, "ok");
+  } catch (error) {
+    toast(error && error.message ? error.message : String(error), "error");
+  } finally {
+    step.busy = false;
+    if (btn.isConnected) btn.disabled = false;
+  }
+}
+
+importBtn.addEventListener("click", () => fileInput.click());
+fileInput.addEventListener("change", () => {
+  const file = fileInput.files && fileInput.files[0];
+  fileInput.value = "";
+  if (file) importFile(file);
+});
+
+window.addEventListener("dragover", event => {
+  event.preventDefault();
+  document.body.classList.add("dragging");
+});
+window.addEventListener("dragleave", event => {
+  if (event.relatedTarget) return;
+  document.body.classList.remove("dragging");
+});
+window.addEventListener("drop", event => {
+  event.preventDefault();
+  document.body.classList.remove("dragging");
+  const file = Array.from(event.dataTransfer.files || []).find(f => /\.xlsx$/i.test(f.name));
+  if (file) importFile(file);
+  else toast("请拖入 .xlsx 文件", "warn");
+});
+
+async function importFile(file) {
+  try {
+    if (!/\.xlsx$/i.test(file.name)) throw new Error("仅支持 .xlsx 文件");
+    const cases = await parseXlsxFile(file);
+    if (!cases.length) throw new Error("没有找到测试用例，请对照 samples/Testing.xlsx 的格式检查");
+
+    if (totalShots() > 0) {
+      const ok = await confirmDialog({
+        title: "导入新文件？",
+        message: "导入后当前用例与截图计数将清零（已保存的截图文件不会被删除）。",
+        okText: "导入并清零"
+      });
+      if (!ok) return;
+    }
+
+    cleanCounts();
+    state.cases = cases;
+    state.sourceName = file.name;
+    state.open = cases.length ? { [cases[0].id]: true } : {};
+    state.page = 1;
+    persist();
+    render();
+    const stepCount = cases.reduce((sum, c) => sum + c.steps.length, 0);
+    toast("已导入 " + file.name + "：" + cases.length + " 个用例 / " + stepCount + " 个步骤", "ok");
+  } catch (error) {
+    toast(error && error.message ? error.message : String(error), "error");
+  }
+}
+
+async function parseXlsxFile(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const zip = parseZip(bytes);
+  const sharedXml = await readEntryText(zip, "xl/sharedStrings.xml");
+  const shared = sharedXml ? parseSharedStrings(sharedXml) : [];
+
+  const sheetPath = await findFirstSheetPath(zip);
+  if (!sheetPath) throw new Error("xlsx 中没有找到工作表");
+  const sheetXml = await readEntryText(zip, sheetPath);
+  if (!sheetXml) throw new Error("无法读取工作表内容");
+
+  const rows = parseSheetRows(sheetXml, shared);
+  return buildCases(rows);
+}
+
+function parseZip(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let eocd = -1;
+  const min = Math.max(0, bytes.length - 22 - 65535);
+  for (let i = bytes.length - 22; i >= min; i--) {
+    if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("不是有效的 .xlsx 文件");
+
+  const total = view.getUint16(eocd + 10, true);
+  let offset = view.getUint32(eocd + 16, true);
+  const entries = new Map();
+
+  for (let n = 0; n < total; n++) {
+    if (view.getUint32(offset, true) !== 0x02014b50) break;
+    const method = view.getUint16(offset + 10, true);
+    const compressedSize = view.getUint32(offset + 20, true);
+    const nameLen = view.getUint16(offset + 28, true);
+    const extraLen = view.getUint16(offset + 30, true);
+    const commentLen = view.getUint16(offset + 32, true);
+    const localOffset = view.getUint32(offset + 42, true);
+    const name = new TextDecoder().decode(bytes.subarray(offset + 46, offset + 46 + nameLen));
+    entries.set(name, { method, compressedSize, localOffset });
+    offset += 46 + nameLen + extraLen + commentLen;
+  }
+  return { bytes, view, entries };
+}
+
+async function readEntryBytes(zip, name) {
+  const entry = zip.entries.get(name);
+  if (!entry) return null;
+  const bytes = zip.bytes;
+  const view = zip.view;
+  if (view.getUint32(entry.localOffset, true) !== 0x04034b50) {
+    throw new Error("xlsx 文件已损坏");
+  }
+  const nameLen = view.getUint16(entry.localOffset + 26, true);
+  const extraLen = view.getUint16(entry.localOffset + 28, true);
+  const start = entry.localOffset + 30 + nameLen + extraLen;
+  const raw = bytes.subarray(start, start + entry.compressedSize);
+
+  if (entry.method === 0) return raw;
+  if (entry.method !== 8) throw new Error("xlsx 使用了不支持的压缩格式");
+  if (typeof DecompressionStream === "undefined") {
+    throw new Error("当前浏览器不支持解压 xlsx，请使用较新的 Chrome / Edge / Safari");
+  }
+  const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+async function readEntryText(zip, name) {
+  const data = await readEntryBytes(zip, name);
+  return data ? new TextDecoder().decode(data) : null;
+}
+
+async function findFirstSheetPath(zip) {
+  try {
+    const workbookXml = await readEntryText(zip, "xl/workbook.xml");
+    const relsXml = await readEntryText(zip, "xl/_rels/workbook.xml.rels");
+    if (workbookXml && relsXml) {
+      const workbook = new DOMParser().parseFromString(workbookXml, "application/xml");
+      const sheet = workbook.getElementsByTagNameNS("*", "sheet")[0];
+      if (sheet) {
+        const rid = sheet.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
+        const rels = new DOMParser().parseFromString(relsXml, "application/xml");
+        const relList = rels.getElementsByTagNameNS("*", "Relationship");
+        for (let i = 0; i < relList.length; i++) {
+          const rel = relList[i];
+          if (rel.getAttribute("Id") === rid) {
+            const target = rel.getAttribute("Target") || "";
+            if (target.charAt(0) === "/") return target.slice(1);
+            return "xl/" + target.replace(/^\.\//, "");
+          }
+        }
+      }
+    }
+  } catch { /* 回退到按文件名查找 */ }
+
+  const names = Array.from(zip.entries.keys())
+    .filter(name => /^xl\/worksheets\/sheet\d+\.xml$/.test(name))
+    .sort();
+  return names[0] || null;
+}
+
+function parseSharedStrings(xmlText) {
+  const doc = new DOMParser().parseFromString(xmlText, "application/xml");
+  const result = [];
+  const items = doc.getElementsByTagNameNS("*", "si");
+  for (let i = 0; i < items.length; i++) {
+    const parts = items[i].getElementsByTagNameNS("*", "t");
+    let text = "";
+    for (let j = 0; j < parts.length; j++) text += parts[j].textContent || "";
+    result.push(text);
+  }
+  return result;
+}
+
+function columnIndex(ref) {
+  const match = /^([A-Z]+)/.exec(ref || "");
+  if (!match) return -1;
+  let index = 0;
+  const letters = match[1];
+  for (let i = 0; i < letters.length; i++) {
+    index = index * 26 + (letters.charCodeAt(i) - 64);
+  }
+  return index - 1;
+}
+
+function parseSheetRows(xmlText, shared) {
+  const doc = new DOMParser().parseFromString(xmlText, "application/xml");
+  if (doc.getElementsByTagName("parsererror").length) throw new Error("工作表内容无法解析");
+
+  const rows = [];
+  const rowEls = doc.getElementsByTagNameNS("*", "row");
+  for (let r = 0; r < rowEls.length; r++) {
+    const row = [];
+    const cells = rowEls[r].getElementsByTagNameNS("*", "c");
+    for (let c = 0; c < cells.length; c++) {
+      const cell = cells[c];
+      const col = columnIndex(cell.getAttribute("r"));
+      if (col < 0) continue;
+      const type = cell.getAttribute("t");
+      let value = "";
+      if (type === "s") {
+        const v = cell.getElementsByTagNameNS("*", "v")[0];
+        value = v ? (shared[Number(v.textContent)] || "") : "";
+      } else if (type === "inlineStr") {
+        const parts = cell.getElementsByTagNameNS("*", "t");
+        for (let t = 0; t < parts.length; t++) value += parts[t].textContent || "";
+      } else {
+        const v = cell.getElementsByTagNameNS("*", "v")[0];
+        value = v ? (v.textContent || "") : "";
+      }
+      row[col] = value;
+    }
+    rows.push(row);
+  }
+  while (rows.length && rows[rows.length - 1].every(v => !norm(v))) rows.pop();
+  return rows;
+}
+
+const HEADER_DEFS = [
+  { key: "id", tests: [/^id$/, /^test\s*id$/, /^case\s*id$/, /^testcase\s*id$/] },
+  { key: "workItem", tests: [/^work\s*item$/, /^workitem$/, /^type$/] },
+  { key: "step", tests: [/^test\s*step$/, /^step$/, /^step\s*(no|number|#)$/, /^test\s*step\s*(no|number)$/] },
+  { key: "action", tests: [/^step\s*action$/, /^action$/, /^test\s*action$/, /^test\s*step\s*action$/, /^step\s*description$/] },
+  { key: "title", tests: [/^title$/, /^test\s*title$/, /^description$/, /^test\s*description$/] }
+];
+
+function detectColumns(rows) {
+  const limit = Math.min(rows.length, 12);
+  for (let r = 0; r < limit; r++) {
+    const map = {};
+    rows[r].forEach((cell, index) => {
+      const header = norm(cell);
+      if (!header) return;
+      for (const def of HEADER_DEFS) {
+        if (map[def.key] == null && def.tests.some(re => re.test(header))) map[def.key] = index;
+      }
+    });
+    if (map.id != null && (map.step != null || map.action != null)) {
+      return { headerRow: r, columns: map };
+    }
+  }
+  throw new Error("未识别到表头：需要包含 ID 与 Test Step 两列，请对照 samples/Testing.xlsx");
+}
+
+function buildCases(rows) {
+  const detected = detectColumns(rows);
+  const headerRow = detected.headerRow;
+  const columns = detected.columns;
+  const cases = [];
+  let current = null;
+
+  for (let r = headerRow + 1; r < rows.length; r++) {
+    const row = rows[r];
+    const rawId = String(row[columns.id] == null ? "" : row[columns.id]).trim();
+    const idKey = norm(rawId);
+    const stepNo = norm(row[columns.step]);
+    const action = String(row[columns.action] == null ? "" : row[columns.action]).trim();
+    const title = String(row[columns.title] == null ? "" : row[columns.title]).trim();
+    const workItem = String(row[columns.workItem] == null ? "" : row[columns.workItem]).trim();
+
+    if (!idKey && !stepNo && !action) continue;
+
+    if (idKey && (!current || norm(current.id) !== idKey)) {
+      current = {
+        id: rawId.replace(/\.0+$/, ""),
+        workItem: workItem,
+        title: title || "(无标题)",
+        steps: []
+      };
+      cases.push(current);
+    }
+
+    if (current && (stepNo || action)) {
+      current.steps.push({
+        no: stepNo || String(current.steps.length + 1),
+        action: action,
+        count: 0,
+        lastThumb: null
+      });
+    }
+  }
+
+  return cases;
+}
+
+function confirmDialog(options) {
+  return new Promise(resolve => {
+    dlgTitle.textContent = options.title || "确认";
+    dlgMsg.textContent = options.message || "";
+    dlgOk.textContent = options.okText || "确定";
+    dlgOk.className = "btn " + (options.danger === false ? "primary" : "danger");
+    dlg.returnValue = "";
+    const onClose = () => {
+      dlg.removeEventListener("close", onClose);
+      resolve(dlg.returnValue === "ok");
+    };
+    dlg.addEventListener("close", onClose);
+    dlg.showModal();
+  });
+}
+
+function demoThumb(cid, stepNo) {
+  const palettes = [["#6366f1", "#a5b4fc"], ["#0ea5e9", "#7dd3fc"], ["#10b981", "#6ee7b7"]];
+  const p = palettes[(String(cid).charCodeAt(0) + Number(stepNo || 0)) % palettes.length];
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="220" height="160">' +
+    '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' +
+    '<stop offset="0" stop-color="' + p[0] + '"/><stop offset="1" stop-color="' + p[1] + '"/>' +
+    "</linearGradient></defs>" +
+    '<rect width="220" height="160" fill="url(#g)"/>' +
+    '<rect x="18" y="20" width="184" height="14" rx="7" fill="rgba(255,255,255,.85)"/>' +
+    '<rect x="18" y="44" width="120" height="10" rx="5" fill="rgba(255,255,255,.55)"/>' +
+    '<rect x="18" y="70" width="184" height="52" rx="8" fill="rgba(255,255,255,.28)"/>' +
+    '<circle cx="188" cy="128" r="14" fill="rgba(255,255,255,.7)"/>' +
+    '<text x="18" y="140" font-family="monospace" font-size="12" fill="rgba(255,255,255,.95)">' + esc(cid) + " · step " + esc(stepNo) + "</text>" +
+    "</svg>";
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+
+demoFillBtn.addEventListener("click", () => {
+  let touched = 0;
+  state.cases.forEach((c, ci) => {
+    c.steps.forEach((s, si) => {
+      if (s.count) return;
+      s.count = ((ci + si) % 3) + 1;
+      s.lastThumb = demoThumb(c.id, s.no);
+      touched++;
+    });
+  });
+  if (!touched) {
+    toast("已经有计数了，可先点击「重置计数」");
+    return;
+  }
+  persist();
+  render();
+  toast("已填充演示计数，仅用于查看布局效果", "ok");
+});
+
+demoCasesBtn.addEventListener("click", async () => {
+  const ok = await confirmDialog({
+    title: "生成 100 条演示用例？",
+    message: "将用 100 条演示用例替换当前列表，用于验证分页与搜索；当前计数会清零，已保存的截图文件不受影响。",
+    okText: "生成"
+  });
+  if (!ok) return;
+
+  const cases = [];
+  for (let i = 1; i <= 100; i++) {
+    cases.push({
+      id: String(500000 + i),
+      workItem: "Test Case",
+      title: "演示用例 " + i + " — 用于验证长列表的分页、搜索与折叠",
+      steps: [
+        { no: "1", action: "Log in to Admin Center" },
+        { no: "2", action: "[UAM | User Groups | Edit User Group] Open the Dimensions tab" },
+        { no: "3", action: "Hover KM 2.0, KM 1.0, and All versions in turn." }
+      ]
+    });
+  }
+
+  cleanCounts();
+  state.cases = cases;
+  state.sourceName = "100 条演示用例";
+  state.open = { [cases[0].id]: true };
+  state.page = 1;
+  persist();
+  render();
+  toast("已生成 100 条演示用例：每页 20 条，共 5 页", "ok");
+});
+
+/* ------------------------------ 截图预览 ---------------------------- */
+
+async function listStepShots(c, s, idx) {
+  if (!dirHandle) return [];
+  const safeId = safeNamePart(c.id);
+  const safeStep = safeNamePart(s.no || (idx + 1));
+  const directory = await dirHandle.getDirectoryHandle(safeId);
+  const prefix = "TC_" + safeId + "_" + safeStep + "_";
+  const found = [];
+
+  if (typeof directory.entries !== "function") return [];
+  for await (const [name, handle] of directory.entries()) {
+    if (!name.startsWith(prefix) || !name.endsWith(".png")) continue;
+    const middle = name.slice(prefix.length, -4);
+    if (!/^\d+$/.test(middle)) continue;
+    found.push({ name, index: Number(middle), handle });
+  }
+  found.sort((a, b) => a.index - b.index);
+
+  const shots = [];
+  for (const item of found) {
+    const file = await item.handle.getFile();
+    shots.push({ name: item.name, url: URL.createObjectURL(file) });
+  }
+  return shots;
+}
+
+async function openPreview(cid, idx) {
+  const testCase = state.cases.find(c => c.id === cid);
+  const step = testCase && testCase.steps[idx];
+  if (!step) return;
+
+  pvShots = [];
+  pvOwned = [];
+  if (dirHandle) {
+    try {
+      pvShots = await listStepShots(testCase, step, idx);
+      pvOwned = pvShots.map(shot => shot.url);
+    } catch { /* 目录不可用时回退到当前缩略图 */ }
+  }
+  if (!pvShots.length && step.lastThumb) {
+    pvShots = [{ name: "当前会话截图", url: step.lastThumb }];
+  }
+  if (!pvShots.length) {
+    toast("该步骤还没有截图");
+    return;
+  }
+
+  pvIndex = pvShots.length - 1;
+  pvTitle.textContent = testCase.id + " · Step " + (step.no || idx + 1);
+  pvPrev.hidden = pvShots.length < 2;
+  pvNext.hidden = pvShots.length < 2;
+  showPreview();
+  pvDlg.showModal();
+}
+
+function showPreview() {
+  const shot = pvShots[pvIndex];
+  if (!shot) return;
+  pvImg.src = shot.url;
+  pvMeta.textContent = (pvIndex + 1) + " / " + pvShots.length + " · " + shot.name;
+  pvPrev.disabled = pvIndex <= 0;
+  pvNext.disabled = pvIndex >= pvShots.length - 1;
+}
+
+pvClose.addEventListener("click", () => pvDlg.close());
+pvPrev.addEventListener("click", () => {
+  if (pvIndex > 0) { pvIndex--; showPreview(); }
+});
+pvNext.addEventListener("click", () => {
+  if (pvIndex < pvShots.length - 1) { pvIndex++; showPreview(); }
+});
+pvDlg.addEventListener("keydown", event => {
+  if (event.key === "ArrowLeft" && pvIndex > 0) { pvIndex--; showPreview(); }
+  if (event.key === "ArrowRight" && pvIndex < pvShots.length - 1) { pvIndex++; showPreview(); }
+});
+pvDlg.addEventListener("close", () => {
+  pvOwned.forEach(url => URL.revokeObjectURL(url));
+  pvOwned = [];
+  pvShots = [];
+  pvImg.removeAttribute("src");
+  pvMeta.textContent = "";
+});
+
+render();
+restoreDir();
+</script>
+</body>
+</html>
